@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sales Report Automation — Dashboard</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Arial, Helvetica, sans-serif; background: #f0fdfa; color: #134e4a; padding: 0 0 32px 0; }
+  .header { background: linear-gradient(120deg, #0d9488, #059669); color: #fff; padding: 28px 24px 22px; border-radius: 0 0 18px 18px; }
+  .header h1 { font-size: 30px; letter-spacing: .2px; }
+  .header p { margin-top: 6px; font-size: 15px; opacity: .95; }
+  .header .meta { margin-top: 10px; font-size: 13px; opacity: .85; }
+  .wrap { max-width: 1020px; margin: 0 auto; padding: 0 16px; }
+  .cards { display: flex; gap: 16px; margin-top: 20px; flex-wrap: wrap; }
+  .card { flex: 1 1 200px; background: #fff; border-radius: 14px; padding: 20px; box-shadow: 0 2px 10px rgba(13,148,136,.12); border-top: 5px solid #0d9488; }
+  .card.green { border-top-color: #059669; }
+  .card .label { font-size: 14px; color: #475569; }
+  .card .value { font-size: 34px; font-weight: bold; color: #0f766e; margin-top: 6px; }
+  .card.green .value { color: #047857; }
+  .card .sub { font-size: 13px; color: #64748b; margin-top: 6px; }
+  .row { display: flex; gap: 16px; margin-top: 16px; flex-wrap: wrap; }
+  .panel { flex: 1 1 300px; background: #fff; border-radius: 14px; padding: 20px; box-shadow: 0 2px 10px rgba(13,148,136,.12); }
+  .panel h2 { font-size: 18px; margin-bottom: 14px; }
+  .bars { display: flex; align-items: flex-end; gap: 10px; height: 170px; padding-top: 10px; }
+  .bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+  .bar-val { font-size: 11px; color: #475569; margin-bottom: 4px; }
+  .bar { width: 100%; max-width: 44px; background: linear-gradient(180deg, #34d399, #0d9488); border-radius: 6px 6px 0 0; min-height: 4px; }
+  .bar-day { font-size: 12px; color: #64748b; margin-top: 6px; }
+  .warn { background: #fff7ed; border: 2px solid #fdba74; }
+  .warn h2 { color: #c2410c; }
+  .warn li { list-style: none; padding: 7px 0; border-bottom: 1px solid #ffedd5; font-size: 15px; }
+  .warn li:last-child { border-bottom: none; }
+  .warn .ok { color: #047857; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; color: #64748b; font-weight: normal; padding: 6px 4px; border-bottom: 2px solid #ccfbf1; }
+  td { padding: 8px 4px; border-bottom: 1px solid #f0fdfa; }
+  td.num, th.num { text-align: right; }
+  .progress { height: 14px; background: #ccfbf1; border-radius: 8px; overflow: hidden; margin-top: 8px; }
+  .progress > div { height: 100%; background: linear-gradient(90deg, #0d9488, #059669); }
+  .target-line { font-size: 15px; margin-top: 6px; }
+  .footer { text-align: center; color: #64748b; font-size: 13px; margin-top: 24px; }
+  .error { display: none; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; border-radius: 10px; padding: 14px; margin-top: 20px; }
+  .loading { text-align: center; color: #64748b; padding: 40px 0; font-size: 15px; }
+  @media (max-width: 640px) { .header h1 { font-size: 23px; } .card .value { font-size: 27px; } }
+</style>
+</head>
+<body>
+  <div class="header">
+    <div class="wrap">
+      <h1>Sales Report Automation</h1>
+      <p>Sell, track stock and profit, get a daily report.</p>
+      <div class="meta" id="bizLine">Loading…</div>
+    </div>
+  </div>
+  <div class="wrap">
+    <div class="error" id="errorBox"></div>
+    <div class="loading" id="loading">Loading your sales data…</div>
+    <div id="dash" style="display:none">
+      <div class="cards">
+        <div class="card">
+          <div class="label">Sales Today</div>
+          <div class="value" id="salesToday">–</div>
+          <div class="sub" id="salesTodaySub"></div>
+        </div>
+        <div class="card green">
+          <div class="label">This Month</div>
+          <div class="value" id="salesMonth">–</div>
+          <div class="sub" id="salesMonthSub"></div>
+        </div>
+        <div class="card green">
+          <div class="label">Profit</div>
+          <div class="value" id="profitMonth">–</div>
+          <div class="sub" id="profitSub"></div>
+        </div>
+      </div>
+      <div class="row">
+        <div class="panel">
+          <h2>Sales Trend (Last 7 Days)</h2>
+          <div class="bars" id="bars"></div>
+        </div>
+        <div class="panel warn">
+          <h2>&#9888; Low Stock Warning</h2>
+          <ul id="lowStock"></ul>
+        </div>
+      </div>
+      <div class="row">
+        <div class="panel">
+          <h2>Top Products — This Month</h2>
+          <table>
+            <thead><tr><th>Product</th><th class="num">Units</th><th class="num">Sales</th><th class="num">Profit</th></tr></thead>
+            <tbody id="topProducts"></tbody>
+          </table>
+        </div>
+        <div class="panel">
+          <h2>Target — <span id="targetMonth"></span></h2>
+          <div class="target-line" id="targetLine"></div>
+          <div class="progress"><div id="targetBar" style="width:0%"></div></div>
+          <div class="target-line" id="targetPct" style="color:#047857;font-weight:bold"></div>
+          <div class="target-line" id="returnsLine" style="color:#64748b"></div>
+        </div>
+      </div>
+      <div class="footer">Automated daily reports &bull; Track inventory &bull; Powered by Google Sheets</div>
+    </div>
+  </div>
+<script>
+  function money(n, sym) {
+    return sym + Number(n).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  }
+  function showError(msg) {
+    document.getElementById('loading').style.display = 'none';
+    var box = document.getElementById('errorBox');
+    box.style.display = 'block';
+    box.textContent = msg;
+  }
+  function render(d) {
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('dash').style.display = 'block';
+    document.getElementById('bizLine').textContent = d.businessName + ' • ' + d.todayLabel;
+    document.getElementById('salesToday').textContent = money(d.today.sales, d.currencySymbol);
+    document.getElementById('salesTodaySub').textContent = d.today.count + ' sale' + (d.today.count === 1 ? '' : 's') + ' today';
+    document.getElementById('salesMonth').textContent = money(d.month.sales, d.currencySymbol);
+    document.getElementById('salesMonthSub').textContent = d.month.count + ' sales this month';
+    document.getElementById('profitMonth').textContent = money(d.month.profit, d.currencySymbol);
+    document.getElementById('profitSub').textContent = d.month.margin + '% margin';
+    var bars = document.getElementById('bars');
+    bars.innerHTML = '';
+    var max = 0;
+    d.last7Days.forEach(function(day) { if (day.sales > max) max = day.sales; });
+    if (max === 0) max = 1;
+    d.last7Days.forEach(function(day) {
+      var col = document.createElement('div');
+      col.className = 'bar-col';
+      var h = Math.round(day.sales / max * 130);
+      col.innerHTML = '<div class="bar-val">' + money(day.sales, d.currencySymbol) + '</div>' +
+        '<div class="bar" style="height:' + h + 'px"></div>' +
+        '<div class="bar-day">' + day.label + '</div>';
+      bars.appendChild(col);
+    });
+    var low = document.getElementById('lowStock');
+    low.innerHTML = '';
+    if (!d.lowStock || d.lowStock.length === 0) {
+      low.innerHTML = '<li class="ok">All products are above their reorder level.</li>';
+    } else {
+      d.lowStock.forEach(function(item) {
+        var li = document.createElement('li');
+        li.textContent = '• ' + item.name + ' — ' + item.stock + ' left (reorder at ' + item.reorder + ')';
+        low.appendChild(li);
+      });
+    }
+    var tb = document.getElementById('topProducts');
+    tb.innerHTML = '';
+    if (!d.topProducts || d.topProducts.length === 0) {
+      tb.innerHTML = '<tr><td colspan="4">No sales this month yet.</td></tr>';
+    } else {
+      d.topProducts.forEach(function(p) {
+        var tr = document.createElement('tr');
+        tr.innerHTML = '<td>' + p.name + '</td><td class="num">' + p.units + '</td>' +
+          '<td class="num">' + money(p.sales, d.currencySymbol) + '</td>' +
+          '<td class="num">' + money(p.profit, d.currencySymbol) + '</td>';
+        tb.appendChild(tr);
+      });
+    }
+    document.getElementById('targetMonth').textContent = d.target.month;
+    if (d.target.target > 0) {
+      document.getElementById('targetLine').textContent =
+        'Target ' + money(d.target.target, d.currencySymbol) + '  •  Actual ' + money(d.month.sales, d.currencySymbol);
+      document.getElementById('targetBar').style.width = Math.min(100, d.target.pct) + '%';
+      document.getElementById('targetPct').textContent = d.target.pct + '% of target';
+    } else {
+      document.getElementById('targetLine').textContent = 'No monthly target set — add one in the Targets tab.';
+      document.getElementById('targetPct').textContent = '';
+    }
+    document.getElementById('returnsLine').textContent =
+      'Returns this month: ' + money(d.month.returns, d.currencySymbol);
+  }
+  function load() {
+    if (typeof google === 'undefined' || !google.script || !google.script.run) {
+      showError('Open this page from the deployed web app link (Deploy > Web app), not as a plain file.');
+      return;
+    }
+    google.script.run
+      .withSuccessHandler(render)
+      .withFailureHandler(function(err) { showError('Could not load sales data: ' + (err && err.message ? err.message : err)); })
+      .getDashboardData();
+  }
+  load();
+</script>
+</body>
+</html>
