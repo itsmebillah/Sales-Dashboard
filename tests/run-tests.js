@@ -19,6 +19,18 @@ const durableSheet = {
     getValues: () => Array.from({length:rowCount},(_,rowIndex)=>Array.from({length:columnCount},(_,columnIndex)=>(durableRows[row-1+rowIndex]||[])[column-1+columnIndex] || ''))
   })
 };
+let activeUserEmail = 'test@example.com';
+function makeHtmlOutput_(marker) {
+  const output = {
+    __marker: marker,
+    __content: '',
+    setTitle: function() { return output; },
+    setXFrameOptionsMode: function() { return output; },
+    addMetaTag: function() { return output; },
+    getContent: function() { return output.__content; }
+  };
+  return output;
+}
 const sandbox = {
   console,
   Date,
@@ -59,7 +71,14 @@ const sandbox = {
       deleteProperty: key => properties.delete(key)
     })
   },
-  LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock: () => {} }) }
+  LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock: () => {} }) },
+  Session: { getActiveUser: () => ({ getEmail: () => activeUserEmail }) },
+  HtmlService: {
+    XFrameOptionsMode: { DEFAULT: 'DEFAULT' },
+    createTemplateFromFile: filename => ({ evaluate: () => makeHtmlOutput_({ template: filename }) }),
+    createHtmlOutput: content => { const output = makeHtmlOutput_({ html: true }); output.__content = content; return output; },
+    createHtmlOutputFromFile: filename => makeHtmlOutput_({ template: filename })
+  }
 };
 vm.createContext(sandbox);
 fs.readdirSync(path.join(root, 'src')).filter(f => f.endsWith('.gs')).sort().forEach(file => {
@@ -722,6 +741,29 @@ test('uses Sales Posting C3:AN as the governed external source',()=>{
   equal(config.sourceStartRow,3);equal(config.sourceStartCol,3);equal(config.sourceEndCol,40);
   equal(config.periodSourceSheetName,'Raw Data');equal(config.periodSourceStartRow,2);equal(config.periodSourceDateCol,22);
   equal(config.targetSheetName,'Raw Data');equal(config.targetStartRow,3);equal(config.targetStartCol,3);
+});
+
+test('doGet serves the dashboard template to a signed-in Google account', () => {
+  activeUserEmail = 'test@example.com';
+  const page = sandbox.doGet();
+  equal(page.__marker.template, 'src/html/Index');
+});
+
+test('doGet shows a sign-in page to anonymous visitors', () => {
+  activeUserEmail = '';
+  try {
+    const page = sandbox.doGet();
+    ok(page.getContent().includes('Sign in required'));
+  } finally { activeUserEmail = 'test@example.com'; }
+});
+
+test('getDashboardApi refuses anonymous visitors without touching the cache', () => {
+  activeUserEmail = '';
+  try {
+    const result = sandbox.getDashboardApi('dashboard');
+    equal(result.ok, false);
+    equal(result.error.code, 'SIGN_IN_REQUIRED');
+  } finally { activeUserEmail = 'test@example.com'; }
 });
 
 process.on('exit', () => {
