@@ -87,7 +87,7 @@ The physical `Master Dataset` is a header-only contract surface, not a data stor
 | Data engine and API | Google Apps Script, JavaScript |
 | Analytical model | Canonical event/observation ledger, versioned KPI contracts |
 | Frontend | Apps Script HTML Service, modular HTML/CSS/JavaScript, Canvas |
-| Security | Private Sheet, public aggregate Web App, no browser credentials |
+| Security | Private Sheet, Google-account-only aggregate Web App, no browser credentials |
 | Delivery | Versioned Apps Script Web App deployment |
 | Verification | Node.js regression and performance suite |
 
@@ -126,7 +126,9 @@ npm run audit:production
 
 ## Deployment
 
-The production Apps Script project is bound to the private source spreadsheet and deployed as a public HTML Service Web App that executes as the deployer. The browser never receives the spreadsheet or raw records. Initial load calls only the certified KPI cache; explicit refresh runs the Data Engine once, recalculates KPIs from that Master Dataset, and republishes the cache. See [ADR-008](docs/ADR-008-CACHE-ONLY-HTML-SERVICE-RUNTIME.md).
+The production Apps Script project is bound to the private source spreadsheet and deployed as an HTML Service Web App that executes as the deployer and is accessible only to signed-in Google accounts. The browser never receives the spreadsheet or raw records. Initial load calls only the certified KPI cache; explicit refresh runs the Data Engine once, recalculates KPIs from that Master Dataset, and republishes the cache. See [ADR-008](docs/ADR-008-CACHE-ONLY-HTML-SERVICE-RUNTIME.md).
+
+Deploy it with "Who has access" set to "Anyone with Google account" (the manifest `webapp.access` is `ANYONE`, not `ANYONE_ANONYMOUS`). The code enforces the same rule: `doGet()` serves a sign-in page and `getDashboardApi()` refuses anonymous visitors. A manifest change alone does not retarget the existing deployment, so after merging, update the access setting on the live deployment (or create a new deployment) and re-deploy.
 
 Deploy only a reviewed, clean `main` checkout:
 
