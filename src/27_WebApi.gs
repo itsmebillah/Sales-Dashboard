@@ -4,6 +4,7 @@
  */
 function getDashboardApi(view) {
   var started = Date.now();
+  if (!requireGoogleAccount_()) return { ok:false, error:{ code:'SIGN_IN_REQUIRED', message:'Sign in with a Google account to view this dashboard.' }, responseMs:Date.now()-started };
   try {
     view = view ? String(view) : 'dashboard';
     if (view !== 'dashboard' && view !== 'health') return { ok:false, error:{ code:'UNSUPPORTED_VIEW', message:'Supported views: dashboard, health' } };

@@ -1,5 +1,32 @@
+/**
+ * Access control: this web app serves company sales KPIs, so it must NOT be
+ * open to anonymous visitors. Deploy it with "Who has access" set to
+ * "Anyone with Google account" (manifest webapp.access is "ANYONE", not
+ * "ANYONE_ANONYMOUS"). This check enforces the same rule in code:
+ * Session.getActiveUser() returns an empty email for anonymous visitors,
+ * so they get a sign-in page instead of the dashboard.
+ */
+function requireGoogleAccount_() {
+  try {
+    return Session.getActiveUser().getEmail() || '';
+  } catch (e) {
+    return '';
+  }
+}
+
+/** Sign-in page shown to anonymous visitors instead of the dashboard. */
+function signInRequiredPage_() {
+  return HtmlService.createHtmlOutput(
+    '<!DOCTYPE html><html><head><title>Sign in required</title></head>' +
+    '<body><h1>Sign in required</h1>' +
+    '<p>This sales dashboard is only available to signed-in Google accounts. ' +
+    'Please sign in with your Google account and open the link again.</p></body></html>'
+  ).setTitle('Sign in required - Sales Intelligence Platform');
+}
+
 /** Public HTML Service entry point. It never opens or parses the spreadsheet. */
 function doGet() {
+  if (!requireGoogleAccount_()) return signInRequiredPage_();
   return HtmlService.createTemplateFromFile('src/html/Index').evaluate()
     .setTitle('Sales Intelligence Platform')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT)
